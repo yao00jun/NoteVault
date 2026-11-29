@@ -313,11 +313,15 @@ func parseWorkbenchTask(relative string, index int, line string) *TodoItem {
 		}
 	}
 	body = strings.TrimSpace(workbenchCompactMetaRE.ReplaceAllString(body, ""))
-	// 行内 [[双链]] → Related（缺陷关联需求）；标题保留原样，既有渲染不受影响
-	for _, link := range wikiLinkRegex.FindAllStringSubmatch(body, -1) {
-		name, _, _, _ := parseWikiLinkTarget(link[1])
-		if name != "" {
-			item.Related = append(item.Related, name)
+	// 行内 [[双链]] → Related（缺陷关联需求），仅 DTS 提取——US/待办标题里的
+	// 双链多为行文引用（如「按 [[AI转型路径]] 轨一开始」），不是关联语义；
+	// 标题保留原样，既有渲染不受影响
+	if item.Type == "DTS" {
+		for _, link := range wikiLinkRegex.FindAllStringSubmatch(body, -1) {
+			name, _, _, _ := parseWikiLinkTarget(link[1])
+			if name != "" {
+				item.Related = append(item.Related, name)
+			}
 		}
 	}
 	body = workbenchStatusRE.ReplaceAllStringFunc(body, func(status string) string {

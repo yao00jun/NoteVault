@@ -2245,6 +2245,7 @@ export default {
       collapseStructured: 'Collapse details',
       repro: 'Repro steps',
       impact: 'Impact',
+      related: 'Related',
       openRelated: 'Open related requirement',
       relatedMissing: 'No task with this title in the workspace',
       subItemAria: 'Toggle sub item: {title}',

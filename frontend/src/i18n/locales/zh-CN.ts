@@ -2245,6 +2245,7 @@ export default {
       collapseStructured: '收起详情',
       repro: '复现步骤',
       impact: '影响范围',
+      related: '关联需求',
       openRelated: '打开关联需求',
       relatedMissing: '工作区里没有同名任务',
       subItemAria: '切换子项：{title}',
