@@ -379,17 +379,20 @@ func parseWorkbenchTasks(file workbenchFile) []*TodoItem {
 			}
 		}
 		if task := parseWorkbenchTask(file.path, i, line.text); task != nil {
-			// 缩进 checkbox：父任务是 US/DTS 时收敛为子项（US 验收标准 / DTS 修复
-			// 验证项），不再平铺为独立任务——避免混入今日待办与项目统计
+			// 缩进 checkbox：父任务是 US/DTS 且标题带「验收：」「验证：」前缀时收敛
+			// 为子项（验收标准 / 修复验证项）。前缀是显式 opt-in——不带前缀的缩进
+			// checkbox 保持旧行为平铺为独立任务（v3.x 遗留内容兼容，CI 实测拦截）
 			if len(stack) > 0 && indent > stack[len(stack)-1].indent {
 				parent := stack[len(stack)-1].task
 				if parent.Type == "US" || parent.Type == "DTS" {
-					parent.SubItems = append(parent.SubItems, TodoSubItem{
-						Title:     task.Title,
-						LineIndex: i,
-						Done:      task.Completed,
-					})
-					continue
+					if title, ok := workbenchSubItemTitle(task.Title); ok {
+						parent.SubItems = append(parent.SubItems, TodoSubItem{
+							Title:     title,
+							LineIndex: i,
+							Done:      task.Completed,
+						})
+						continue
+					}
 				}
 			}
 			task.Epic = currentEpic
@@ -435,6 +438,17 @@ func parseWorkbenchTasks(file workbenchFile) []*TodoItem {
 		})
 	}
 	return tasks
+}
+
+// workbenchSubItemTitle 识别验收/验证前缀，返回剥除前缀后的标题与是否为子项。
+// 前缀写法与 AddWorkbenchTask 播种的骨架一致。
+func workbenchSubItemTitle(title string) (string, bool) {
+	for _, prefix := range []string{"验收：", "验收:", "验证：", "验证:"} {
+		if strings.HasPrefix(title, prefix) {
+			return strings.TrimSpace(strings.TrimPrefix(title, prefix)), true
+		}
+	}
+	return "", false
 }
 
 func workbenchProgressBefore(left, right WorkbenchProgress) bool {

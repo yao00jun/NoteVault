@@ -510,8 +510,8 @@ func TestWorkbenchStructuredItemsParse(t *testing.T) {
 	if us.Priority != "high" {
 		t.Fatalf("#p1 must map to high priority: %q", us.Priority)
 	}
-	if len(us.SubItems) != 2 || us.SubItems[0].Title != "验收：账密登录成功" || us.SubItems[0].Done || us.SubItems[0].LineIndex != 1 || !us.SubItems[1].Done {
-		t.Fatalf("US acceptance items parse wrong: %+v", us.SubItems)
+	if len(us.SubItems) != 2 || us.SubItems[0].Title != "账密登录成功" || us.SubItems[0].Done || us.SubItems[0].LineIndex != 1 || !us.SubItems[1].Done {
+		t.Fatalf("US acceptance items parse wrong (prefix stripped): %+v", us.SubItems)
 	}
 	dts := byType("DTS")
 	if dts.Severity != "sev2" {
