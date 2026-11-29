@@ -1278,8 +1278,8 @@ export interface TodoItem {
 
     /**
      * 结构化工作项（2026-11，需求/缺陷模型对齐业界口径，全部纯 Markdown 行内约定）：
-     *   SubItems — 缩进 checkbox 子项（US 验收标准 / DTS 修复验证项），
-     *              不再平铺为独立任务（避免混入今日待办与项目统计）
+     *   SubItems — 缩进 checkbox 子项（US 验收标准 / DTS 修复验证项），标题须带
+     *              「验收：」「验证：」前缀（显式 opt-in，遗留内容兼容），不再平铺
      *   Severity — 缺陷严重等级，行内 #sev1|#sev2|#sev3
      *   Repro    — 缺陷复现步骤，缩进普通行「复现：」「步骤：」「预期：」「实际：」
      *   Impact   — 缺陷影响范围，缩进普通行「影响：」
