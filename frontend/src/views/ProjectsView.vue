@@ -60,7 +60,7 @@ const typeFilter = ref('all')
 const periodFilter = ref<TaskPeriod>('all')
 const detailTab = ref('tasks')
 // 资料页签内的文档筛选：架构总结不再是独立页签，而是资料的一种视图
-const docFilter = ref<'all' | 'notes' | 'architecture'>('all')
+const docFilter = ref<'all' | 'notes' | 'architecture' | 'requirements' | 'design'>('all')
 const showTaskForm = ref(false)
 const taskTitle = ref('')
 const taskKind = ref('US')
@@ -193,17 +193,29 @@ const architectureNotes = computed(() =>
   )
 )
 const architecturePaths = computed(() => new Set(architectureNotes.value.map((doc) => doc.path)))
+// 需求 / 设计：frontmatter type 约定（ba-requirement / design-doc），与交付物类型同源
+const requirementsNotes = computed(() =>
+  projectNotes.value.filter((doc) => doc.type === 'ba-requirement')
+)
+const designNotes = computed(() => projectNotes.value.filter((doc) => doc.type === 'design-doc'))
 const noteOnlyDocuments = computed(() =>
-  projectNotes.value.filter((doc) => !architecturePaths.value.has(doc.path))
+  projectNotes.value.filter(
+    (doc) =>
+      !architecturePaths.value.has(doc.path) && doc.type !== 'ba-requirement' && doc.type !== 'design-doc',
+  )
 )
 const displayedDocuments = computed(() => {
   if (docFilter.value === 'architecture') return architectureNotes.value
+  if (docFilter.value === 'requirements') return requirementsNotes.value
+  if (docFilter.value === 'design') return designNotes.value
   if (docFilter.value === 'notes') return noteOnlyDocuments.value
   return projectNotes.value
 })
 const docFilterOptions = computed(() => [
   { id: 'all' as const, count: projectNotes.value.length },
   { id: 'notes' as const, count: noteOnlyDocuments.value.length },
+  { id: 'requirements' as const, count: requirementsNotes.value.length },
+  { id: 'design' as const, count: designNotes.value.length },
   { id: 'architecture' as const, count: architectureNotes.value.length },
 ])
 const relatedBooks = computed(() => {

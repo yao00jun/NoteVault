@@ -16,6 +16,8 @@ export interface WorkbenchDocument {
   path: string
   title: string
   modifiedAt: string
+  /** frontmatter type/类型 约定值（ba-requirement/design-doc/meeting...），资料页按类型分组用 */
+  type?: string
 }
 
 export interface WorkbenchProgress {
@@ -26,6 +28,13 @@ export interface WorkbenchProgress {
   project: string
   note: string
   at: string
+}
+
+/** 任务缩进子项：US 的验收标准、DTS 的修复验证项（勾选写回原行） */
+export interface WorkbenchTaskSubItem {
+  title: string
+  lineIndex: number
+  done: boolean
 }
 
 export interface WorkbenchTask {
@@ -47,6 +56,16 @@ export interface WorkbenchTask {
   status: string
   blocker: string
   progress: WorkbenchProgress[]
+  /** 缩进 checkbox 子项（US 验收标准 / DTS 修复验证项） */
+  subItems?: WorkbenchTaskSubItem[]
+  /** 缺陷严重等级（#sev1|#sev2|#sev3 行内标记） */
+  severity?: string
+  /** 缺陷复现步骤（缩进「复现：」「步骤：」「预期：」「实际：」行） */
+  repro?: string[]
+  /** 缺陷影响范围（缩进「影响：」行） */
+  impact?: string
+  /** 关联需求标题（行内 [[双链]]） */
+  related?: string[]
 }
 
 export interface WorkbenchDeliverable {
@@ -187,6 +206,9 @@ export const WorkbenchService = {
   },
   SetProjectMilestoneDone(workspacePath: string, folder: string, name: string, done: boolean): Promise<void> {
     return Call.ByName(`${service}.SetProjectMilestoneDone`, workspacePath, folder, name, done)
+  },
+  SetTodoSubItemDone(workspacePath: string, filePath: string, lineIndex: number, done: boolean): Promise<void> {
+    return Call.ByName(`${service}.SetTodoSubItemDone`, workspacePath, filePath, lineIndex, done)
   },
   ReadWeeklyReport(workspacePath: string, week: string): Promise<string> {
     return Call.ByName(`${service}.ReadWeeklyReport`, workspacePath, week)

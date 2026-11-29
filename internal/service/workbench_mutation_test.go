@@ -472,3 +472,88 @@ func TestTodoService_SetProjectMilestoneDoneTogglesFrontmatterLine(t *testing.T)
 		t.Fatal("path traversal must be rejected")
 	}
 }
+
+// TestWorkbenchStructuredItemsParse 需求/缺陷行内模型（2026-11）：
+// US 缩进 checkbox → 验收标准子项（不再平铺混入统计）；DTS 缩进字段行 →
+// 复现/影响；#p1/#sev2 紧凑标记；[[双链]] → 关联需求；普通任务的缩进
+// checkbox 保持原有平铺行为（向后兼容）。
+func TestWorkbenchStructuredItemsParse(t *testing.T) {
+	root := t.TempDir()
+	source := strings.Join([]string{
+		"- [ ] [US] 登录接口 #p1 #due/2026-12-15",
+		"    - [ ] 验收：账密登录成功",
+		"    - [x] 验收：错误提示友好",
+		"- [ ] [DTS] 弱网登录超时 #sev2 [[登录接口]]",
+		"    - 复现：弱网下 30s 超时，预期 5s 重试",
+		"    - 影响：核心登录流程",
+		"    <!-- progress: {\"id\":\"p1\",\"taskId\":\"x\",\"filePath\":\"Projects/商城/Tasks.md\",\"taskTitle\":\"x\",\"project\":\"商城\",\"note\":\"排查中\",\"at\":\"2026-09-08T08:00:00+08:00\"} -->",
+		"- [ ] 普通任务",
+		"    - [ ] 缩进普通子任务",
+	}, "\n")
+	workbenchWrite(t, root, "Projects/商城/Tasks.md", source)
+	snapshot := workbenchSnapshot(t, NewTodoService(), root, "2026-09-08")
+	tasks := snapshot.Tasks
+	// 4 个平铺任务：US + DTS + 普通 + 普通任务的缩进子项；两个验收项不平铺
+	if len(tasks) != 4 {
+		t.Fatalf("expected 4 flat tasks (acceptance items must not flatten), got %d: %+v", len(tasks), tasks)
+	}
+	byType := func(typ string) *TodoItem {
+		for _, task := range tasks {
+			if task.Type == typ {
+				return task
+			}
+		}
+		t.Fatalf("task type %q not found: %+v", typ, tasks)
+		return nil
+	}
+	us := byType("US")
+	if us.Priority != "high" {
+		t.Fatalf("#p1 must map to high priority: %q", us.Priority)
+	}
+	if len(us.SubItems) != 2 || us.SubItems[0].Title != "验收：账密登录成功" || us.SubItems[0].Done || us.SubItems[0].LineIndex != 1 || !us.SubItems[1].Done {
+		t.Fatalf("US acceptance items parse wrong: %+v", us.SubItems)
+	}
+	dts := byType("DTS")
+	if dts.Severity != "sev2" {
+		t.Fatalf("#sev2 must map to severity: %q", dts.Severity)
+	}
+	if len(dts.Related) != 1 || dts.Related[0] != "登录接口" {
+		t.Fatalf("wikilink must become related requirement: %+v", dts.Related)
+	}
+	if len(dts.Repro) != 1 || dts.Repro[0] != "弱网下 30s 超时，预期 5s 重试" || dts.Impact != "核心登录流程" {
+		t.Fatalf("DTS structured fields parse wrong: repro=%+v impact=%q", dts.Repro, dts.Impact)
+	}
+	if len(dts.Progress) != 1 || dts.Progress[0].Note != "排查中" {
+		t.Fatalf("indented progress JSON must still attach to the DTS parent: %+v", dts.Progress)
+	}
+	if plain := byType("todo"); len(plain.SubItems) != 0 {
+		t.Fatalf("plain todo indented checkboxes must stay flat for compatibility: %+v", plain.SubItems)
+	}
+}
+
+// TestWorkbenchSubItemToggleRoundTrip 子项勾选写回：按 LineIndex 切换原行
+// checkbox，保留缩进与内容；重读投影一致；路径穿越拒绝。
+func TestWorkbenchSubItemToggleRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	workbenchWrite(t, root, "Projects/商城/Tasks.md", "- [ ] [US] 登录接口\n    - [ ] 验收：账密登录成功\n    - [ ] 验收：错误提示\n")
+	service := NewTodoService()
+	us := workbenchSnapshot(t, service, root, "2026-09-08").Tasks[0]
+	sub := us.SubItems[0]
+	if err := service.SetTodoSubItemDone(root, us.FilePath, sub.LineIndex, true); err != nil {
+		t.Fatal(err)
+	}
+	rebuilt := workbenchSnapshot(t, NewTodoService(), root, "2026-09-08").Tasks[0]
+	if !rebuilt.SubItems[0].Done || rebuilt.SubItems[1].Done {
+		t.Fatalf("toggle must flip only the targeted sub item: %+v", rebuilt.SubItems)
+	}
+	content := workbenchRead(t, root, "Projects/商城/Tasks.md")
+	if !strings.Contains(content, "    - [x] 验收：账密登录成功") || strings.Count(content, "[x]") != 1 {
+		t.Fatalf("write-back must preserve indentation and touch one checkbox: %q", content)
+	}
+	if err := service.SetTodoSubItemDone(root, us.FilePath, sub.LineIndex, true); err == nil {
+		t.Fatal("re-toggling to the same state must fail loudly")
+	}
+	if err := service.SetTodoSubItemDone(root, "../evil.md", 1, true); err == nil {
+		t.Fatal("path traversal must be rejected")
+	}
+}

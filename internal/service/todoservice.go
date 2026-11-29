@@ -6,6 +6,14 @@ import (
 	"time"
 )
 
+// TodoSubItem 是任务缩进 checkbox 子项的投影：US 的验收标准、DTS 的修复验证项。
+// 行内勾选由 SetTodoSubItemDone 按 LineIndex 写回原行。
+type TodoSubItem struct {
+	Title     string `json:"title"`
+	LineIndex int    `json:"lineIndex"`
+	Done      bool   `json:"done"`
+}
+
 // TodoItem 表示一个待办事项
 type TodoItem struct {
 	ID          string              `json:"id"`
@@ -26,6 +34,19 @@ type TodoItem struct {
 	Status      string              `json:"status"`
 	Blocker     string              `json:"blocker"`
 	Progress    []WorkbenchProgress `json:"progress"`
+
+	// 结构化工作项（2026-11，需求/缺陷模型对齐业界口径，全部纯 Markdown 行内约定）：
+	//   SubItems — 缩进 checkbox 子项（US 验收标准 / DTS 修复验证项），
+	//              不再平铺为独立任务（避免混入今日待办与项目统计）
+	//   Severity — 缺陷严重等级，行内 #sev1|#sev2|#sev3
+	//   Repro    — 缺陷复现步骤，缩进普通行「复现：」「步骤：」「预期：」「实际：」
+	//   Impact   — 缺陷影响范围，缩进普通行「影响：」
+	//   Related  — 关联需求标题，行内 [[双链]]（缺陷 → 需求）
+	SubItems []TodoSubItem `json:"subItems"`
+	Severity string        `json:"severity,omitempty"`
+	Repro    []string      `json:"repro,omitempty"`
+	Impact   string        `json:"impact,omitempty"`
+	Related  []string      `json:"related,omitempty"`
 }
 
 // TodoService 提供待办事项管理功能

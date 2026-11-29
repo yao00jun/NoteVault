@@ -515,3 +515,44 @@ func (s *TodoService) SetProjectMilestoneDone(workspacePath, folder, name string
 	change.after = strings.Join(lines, "\n")
 	return commitWorkbenchChanges(change)
 }
+
+// SetTodoSubItemDone 切换任务缩进子项（US 验收标准 / DTS 修复验证项）的勾选状态。
+// 按 lineIndex 定位 checkbox 行，切换 [ ] ↔ [x]；写入走 workbench 变更管线
+// （快照 + 文件事件），并发由 workbenchMu 保护。
+func (s *TodoService) SetTodoSubItemDone(workspacePath, filePath string, lineIndex int, done bool) error {
+	if filePath == "" || strings.Contains(filePath, "..") {
+		return fmt.Errorf("任务文件路径无效：%q", filePath)
+	}
+	if lineIndex < 0 {
+		return fmt.Errorf("子项行号无效：%d", lineIndex)
+	}
+	s.workbenchMu.Lock()
+	defer s.workbenchMu.Unlock()
+	change, err := readWorkbenchChange(workspacePath, filePath)
+	if err != nil {
+		return err
+	}
+	if change.before == "" {
+		return fmt.Errorf("任务文档不存在：%s", filePath)
+	}
+	lines := strings.Split(change.before, "\n")
+	if lineIndex >= len(lines) {
+		return fmt.Errorf("子项行号超出文档范围：%d", lineIndex)
+	}
+	line := lines[lineIndex]
+	var replaced string
+	switch {
+	case done && strings.Contains(line, "[ ]"):
+		replaced = strings.Replace(line, "[ ]", "[x]", 1)
+	case !done && strings.Contains(line, "[x]"):
+		replaced = strings.Replace(line, "[x]", "[ ]", 1)
+	case !done && strings.Contains(line, "[X]"):
+		replaced = strings.Replace(line, "[X]", "[ ]", 1)
+	}
+	if replaced == "" {
+		return fmt.Errorf("子项已是目标状态或不是未完成 checkbox（第 %d 行）", lineIndex+1)
+	}
+	lines[lineIndex] = replaced
+	change.after = strings.Join(lines, "\n")
+	return commitWorkbenchChanges(change)
+}

@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { ReminderService, WorkbenchService } from '@/api'
-import type { DistillRequest, InterviewCard, WorkbenchSnapshot, WorkbenchTask } from '@/api/workbench'
+import type { DistillRequest, InterviewCard, WorkbenchSnapshot, WorkbenchTask, WorkbenchTaskSubItem } from '@/api/workbench'
 import { useWorkspaceStore } from './workspace'
 import { localDateKey, selectReviewSession, selectTodayTasks } from '@/utils/workbench'
 import { i18n } from '@/i18n'
@@ -112,6 +112,9 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     return mutate((path, day) => WorkbenchService.UpdateWorkbenchTask(path, task.filePath, task.lineIndex, task.sourceLine, action, value, day))
   }
   const toggleTask = (task: WorkbenchTask) => updateTask(task, 'toggle')
+  // 缩进子项（US 验收标准 / DTS 修复验证项）勾选：按行号写回原 checkbox 行
+  const toggleSubItem = (task: WorkbenchTask, sub: WorkbenchTaskSubItem, done: boolean) =>
+    mutate(path => WorkbenchService.SetTodoSubItemDone(path, task.filePath, sub.lineIndex, done))
   const recordProgress = (task: WorkbenchTask, note: string) => updateTask(task, 'progress', note.trim())
   const setBlocker = (task: WorkbenchTask, reason: string) => updateTask(task, 'blocker', reason.trim())
   function reviewCard(card: InterviewCard, level: '掌握' | '模糊' | '不会') {
@@ -142,5 +145,5 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     if (typeof window !== 'undefined') window.removeEventListener('focus', onFocus)
   })
 
-  return { snapshot, today, loading, busy, error, reminderError, tasks, projects, books, cards, documents, progress, agentEvents, radar, todayTasks, blockers, reviewQueue, reviewedToday, reviewTarget, dueCards, reminders, dueReminders, lastUpdated, warnings, refresh, scheduleRefresh, toggleTask, recordProgress, setBlocker, reviewCard, addTask, distillKnowledge }
+  return { snapshot, today, loading, busy, error, reminderError, tasks, projects, books, cards, documents, progress, agentEvents, radar, todayTasks, blockers, reviewQueue, reviewedToday, reviewTarget, dueCards, reminders, dueReminders, lastUpdated, warnings, refresh, scheduleRefresh, toggleTask, recordProgress, setBlocker, reviewCard, addTask, toggleSubItem, distillKnowledge }
 })

@@ -130,6 +130,7 @@ export type {
     TemplateInfo,
     TodayStats,
     TodoItem,
+    TodoSubItem,
     TrashedFile,
     WeeklyReportAIConfig,
     WeeklyReportResult,

@@ -207,6 +207,33 @@ describe('ProjectsView', () => {
     expect(cards[0]!.text()).not.toContain('额外 文档补齐')
   })
 
+  it('groups requirement and design documents by frontmatter type on the materials tab', async () => {
+    const { wrapper } = await renderView(
+      ProjectsView,
+      '/projects?project=Projects/商城/project.md'
+    )
+    // 夹具：带 frontmatter type 约定的需求/设计文档（与交付物类型同源）
+    const documents = harness.state.documents as Array<Record<string, unknown>>
+    documents.push(
+      { ...document('Projects/商城/订单需求说明书.md', '订单需求说明书'), type: 'ba-requirement' },
+      { ...document('Projects/商城/登录服务设计.md', '登录服务设计'), type: 'design-doc' },
+    )
+    await flushPromises()
+    // 筛选 chips 只在资料页签渲染
+    await wrapper.get('[data-testid="project-tab-notes"]').trigger('click')
+    const chips = wrapper.findAll('[data-testid^="project-doc-filter-"]').map(chip => chip.text())
+    expect(chips.some(text => text.includes('需求'))).toBe(true)
+    expect(chips.some(text => text.includes('设计'))).toBe(true)
+    // 点「需求」→ 只剩需求文档；点「设计」→ 只剩设计文档
+    await wrapper.get('[data-testid="project-doc-filter-requirements"]').trigger('click')
+    const content = wrapper.get('[data-testid="project-detail-content"]').text()
+    expect(content).toContain('订单需求说明书')
+    expect(content).not.toContain('接口联调笔记')
+    await wrapper.get('[data-testid="project-doc-filter-design"]').trigger('click')
+    expect(wrapper.get('[data-testid="project-detail-content"]').text()).toContain('登录服务设计')
+    expect(wrapper.get('[data-testid="project-detail-content"]').text()).not.toContain('订单需求说明书')
+  })
+
   it('opens project architecture from the materials tab and sends project-specific context to Copilot', async () => {
     const { wrapper, router } = await renderView(
       ProjectsView,

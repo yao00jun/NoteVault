@@ -17,6 +17,9 @@ type WorkbenchDocument struct {
 	Path       string `json:"path"`
 	Title      string `json:"title"`
 	ModifiedAt string `json:"modifiedAt"`
+	// Type 是 frontmatter 的 type/类型 约定值（ba-requirement / design-doc /
+	// meeting / outlook ...），供项目资料页按类型分组筛选；未标注时为空串。
+	Type string `json:"type,omitempty"`
 }
 
 type WorkbenchProgress struct {
@@ -421,7 +424,7 @@ func workbenchDocument(file workbenchFile) WorkbenchDocument {
 	if title == "" {
 		title = workbenchHeadingTitle(file, strings.TrimSuffix(path.Base(file.path), path.Ext(file.path)))
 	}
-	return WorkbenchDocument{Path: file.path, Title: title, ModifiedAt: file.modifiedAt}
+	return WorkbenchDocument{Path: file.path, Title: title, ModifiedAt: file.modifiedAt, Type: workbenchText(file.props, "type", "类型")}
 }
 
 func workbenchProjectMatches(task *TodoItem, project WorkbenchProject) bool {

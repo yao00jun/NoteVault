@@ -1275,6 +1275,31 @@ export interface TodoItem {
     "status": string;
     "blocker": string;
     "progress": WorkbenchProgress[] | null;
+
+    /**
+     * 结构化工作项（2026-11，需求/缺陷模型对齐业界口径，全部纯 Markdown 行内约定）：
+     *   SubItems — 缩进 checkbox 子项（US 验收标准 / DTS 修复验证项），
+     *              不再平铺为独立任务（避免混入今日待办与项目统计）
+     *   Severity — 缺陷严重等级，行内 #sev1|#sev2|#sev3
+     *   Repro    — 缺陷复现步骤，缩进普通行「复现：」「步骤：」「预期：」「实际：」
+     *   Impact   — 缺陷影响范围，缩进普通行「影响：」
+     *   Related  — 关联需求标题，行内 [[双链]]（缺陷 → 需求）
+     */
+    "subItems": TodoSubItem[] | null;
+    "severity"?: string;
+    "repro"?: string[] | null;
+    "impact"?: string;
+    "related"?: string[] | null;
+}
+
+/**
+ * TodoSubItem 是任务缩进 checkbox 子项的投影：US 的验收标准、DTS 的修复验证项。
+ * 行内勾选由 SetTodoSubItemDone 按 LineIndex 写回原行。
+ */
+export interface TodoSubItem {
+    "title": string;
+    "lineIndex": number;
+    "done": boolean;
 }
 
 /**
@@ -1388,6 +1413,12 @@ export interface WorkbenchDocument {
     "path": string;
     "title": string;
     "modifiedAt": string;
+
+    /**
+     * Type 是 frontmatter 的 type/类型 约定值（ba-requirement / design-doc /
+     * meeting / outlook ...），供项目资料页按类型分组筛选；未标注时为空串。
+     */
+    "type"?: string;
 }
 
 /**

@@ -88,6 +88,15 @@ export function SetProjectMilestoneDone(workspacePath: string, folder: string, n
 }
 
 /**
+ * SetTodoSubItemDone 切换任务缩进子项（US 验收标准 / DTS 修复验证项）的勾选状态。
+ * 按 lineIndex 定位 checkbox 行，切换 [ ] ↔ [x]；写入走 workbench 变更管线
+ * （快照 + 文件事件），并发由 workbenchMu 保护。
+ */
+export function SetTodoSubItemDone(workspacePath: string, filePath: string, lineIndex: number, done: boolean): $CancellablePromise<void> {
+    return $Call.ByName("github.com/notevault/notevault/internal/service.TodoService.SetTodoSubItemDone", workspacePath, filePath, lineIndex, done);
+}
+
+/**
  * ToggleTodo 切换待办事项的完成状态
  */
 export function ToggleTodo(workspacePath: string, filePath: string, lineIndex: number): $CancellablePromise<void> {

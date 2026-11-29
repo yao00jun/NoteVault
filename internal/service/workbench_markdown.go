@@ -20,6 +20,14 @@ var (
 	workbenchKindRE     = regexp.MustCompile(`^\[(US|DTS|额外|(?i:Extra))\][ \t]*`)
 	workbenchMetadataRE = regexp.MustCompile(`(?:^|[ \t]+)#(due|date|scheduled|done|priority|project|status)/([^ \t]+)`)
 	workbenchBlockerRE  = regexp.MustCompile(`[（(]卡点[：:][ \t]*`)
+	// 紧凑标记（2026-11）：#p1|#p2|#p3 优先级（映射 high/medium/low）、
+	// #sev1|#sev2|#sev3 缺陷严重等级；与 #key/value 元数据并存。
+	// Go RE2 不支持先行断言，尾部不加边界——等级数字集 [123] 自限，
+	// 前导要求行首或空白避免命中词内片段（如 xx#p1）
+	workbenchCompactMetaRE = regexp.MustCompile(`(?:^|[ \t])#(p|sev)([123])`)
+	// 缩进缺陷字段行（DTS）：复现：/ 步骤：/ 预期：/ 实际： → Repro；影响： → Impact
+	// （允许 -/* 列表标记前缀——用户按 Markdown 列表习惯书写）
+	workbenchDTSFieldRE = regexp.MustCompile(`^(?:[-*+][ \t]+)?(复现|步骤|预期|实际|影响)[：:][ \t]*(.*)$`)
 	workbenchProgressRE = regexp.MustCompile(`<!--[ \t]*progress:[ \t]*(\{.*?\})[ \t]*-->`)
 	workbenchStatusRE   = regexp.MustCompile(`(?:\[status::[ \t]*([a-z_-]+)\]|[（(]status:[ \t]*([a-z_-]+)[）)]|\bstatus:[ \t]*([a-z_-]+))`)
 	workbenchFenceRE    = regexp.MustCompile("^[ \\t]*(`{3,}|~{3,})(.*)$")
@@ -227,7 +235,8 @@ func parseWorkbenchTask(relative string, index int, line string) *TodoItem {
 		return nil
 	}
 	item := &TodoItem{ID: relative + ":" + strconv.Itoa(index), FilePath: relative, FileName: path.Base(relative), LineIndex: index,
-		SourceLine: line, Completed: match[2] != " ", Priority: "medium", Type: "todo", Status: "todo", Progress: []WorkbenchProgress{}}
+		SourceLine: line, Completed: match[2] != " ", Priority: "medium", Type: "todo", Status: "todo",
+		Progress: []WorkbenchProgress{}, SubItems: []TodoSubItem{}}
 	body := strings.TrimSpace(match[3])
 	if strings.HasPrefix(body, "!") {
 		item.Priority = "high"
@@ -282,6 +291,30 @@ func parseWorkbenchTask(relative string, index int, line string) *TodoItem {
 		item.Blocker = blocker.value
 	}
 	body = removeWorkbenchBlockers(body)
+	// 紧凑标记：#p1/#p2/#p3 → Priority（与 #priority/high 同义）、#sev1-3 → Severity。
+	// FindAll 支持一行多标记（#p1 #sev2），替换后交给标题赋值处的 TrimSpace 收边
+	for _, match := range workbenchCompactMetaRE.FindAllStringSubmatch(body, -1) {
+		if match[1] == "p" {
+			switch match[2] {
+			case "1":
+				item.Priority = "high"
+			case "2":
+				item.Priority = "medium"
+			case "3":
+				item.Priority = "low"
+			}
+		} else {
+			item.Severity = "sev" + match[2]
+		}
+	}
+	body = strings.TrimSpace(workbenchCompactMetaRE.ReplaceAllString(body, ""))
+	// 行内 [[双链]] → Related（缺陷关联需求）；标题保留原样，既有渲染不受影响
+	for _, link := range wikiLinkRegex.FindAllStringSubmatch(body, -1) {
+		name, _, _, _ := parseWikiLinkTarget(link[1])
+		if name != "" {
+			item.Related = append(item.Related, name)
+		}
+	}
 	body = workbenchStatusRE.ReplaceAllStringFunc(body, func(status string) string {
 		for _, value := range workbenchStatusRE.FindStringSubmatch(status)[1:] {
 			if value != "" {
@@ -331,12 +364,38 @@ func parseWorkbenchTasks(file workbenchFile) []*TodoItem {
 			stack = stack[:len(stack)-1]
 		}
 		if task := parseWorkbenchTask(file.path, i, line.text); task != nil {
+			// 缩进 checkbox：父任务是 US/DTS 时收敛为子项（US 验收标准 / DTS 修复
+			// 验证项），不再平铺为独立任务——避免混入今日待办与项目统计
+			if len(stack) > 0 && indent > stack[len(stack)-1].indent {
+				parent := stack[len(stack)-1].task
+				if parent.Type == "US" || parent.Type == "DTS" {
+					parent.SubItems = append(parent.SubItems, TodoSubItem{
+						Title:     task.Title,
+						LineIndex: i,
+						Done:      task.Completed,
+					})
+					continue
+				}
+			}
 			tasks = append(tasks, task)
 			stack = append(stack, taskContext{task: task, indent: indent})
 			continue
 		}
 		if len(stack) == 0 {
 			continue
+		}
+		// 缩进普通行：DTS 的结构化字段（复现/步骤/预期/实际 → Repro，影响 → Impact）
+		if parent := stack[len(stack)-1].task; parent.Type == "DTS" {
+			println("DEBUG-DTS-BRANCH line", strconv.Itoa(i), "text=", strings.TrimSpace(line.text))
+			if m := workbenchDTSFieldRE.FindStringSubmatch(strings.TrimSpace(line.text)); m != nil {
+				switch m[1] {
+				case "复现", "步骤", "预期", "实际":
+					parent.Repro = append(parent.Repro, strings.TrimSpace(m[2]))
+				case "影响":
+					parent.Impact = strings.TrimSpace(m[2])
+				}
+				continue
+			}
 		}
 		if match := workbenchProgressRE.FindStringSubmatch(line.text); match != nil {
 			var progress WorkbenchProgress
