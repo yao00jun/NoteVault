@@ -609,4 +609,9 @@
   94 文件 / 1054 用例全绿；双平台编译 + lint 0 issues
 - **踩坑记录**：① `v-if` 与 `v-for` 同元素是 eslint error——拆成嵌套 template；
   ② eslint --fix 能自动修 html-indent 类警告；③ 长脚本改文件用 Write 工具落盘
-  再 python 执行，heredoc 内嵌长字符串会被 bash 截断（本批两次中招）。
+  再 python 执行，heredoc 内嵌长字符串会被 bash 截断（本批两次中招）；
+  ④ **CI 两连拦（门禁价值实证）**：一拦 `TestWorkbenchTodoMetadataPreservesLegacySyntax`
+  ——无条件收敛吞掉了 v3.x 遗留语法的缩进 checkbox，修正为「验收：/验证：」前缀
+  显式 opt-in（无前缀保持平铺，前缀在投影中剥除）；二拦绑定漂移——改 Go 注释
+  也会流进 models.ts 的 JSDoc，任何 internal/service 提交都必须连跑
+  `wails3 generate bindings` 并全量核对。
