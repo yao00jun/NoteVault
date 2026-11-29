@@ -43,6 +43,7 @@ pnpm lint
 
 - `golangci-lint run` 默认 `max-same-issues: 3`，只显示 3 条同类问题，看起来「快修完了」其实还有几十条 → 验收必须带上 `--max-issues-per-linter=0 --max-same-issues=0`。
 - `go vet ./...` 在干净 checkout 里会因 `//go:embed all:frontend/dist` 失败（`all:` 连空目录都不收）→ 先 `mkdir -p frontend/dist && printf '' > frontend/dist/index.html`；这正是 CI 里那行占位文件的由来。
+- **🔴 占位文件残留会让本地打包黑屏（v4.0.0 实测踩到）**：上面的 vet 占位 `index.html` 是 0 字节文件；本地跑完 vet 门禁紧接着 `wails3 task package` 时，`build:frontend` 会判 `is up to date` 跳过重建，go:embed 把**空 dist** 打进 exe——应用启动黑屏（进程活着、窗口全黑）。CI 不受影响（占位与构建在不同 checkout）。**规避**：本地打包前检查 `ls -la frontend/dist/index.html` 非 0 字节，或 vet 之后先跑一次 `pnpm build` 再 package；打包后核对 exe 体积（完整 UI 版 ≈ 52.99MB，空 UI 版 ≈ 51MB）。
 
 ### 1.1 先本地验证版本注入（可选，省一次 8 分钟的 CI 往返）
 
