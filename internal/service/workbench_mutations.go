@@ -437,6 +437,15 @@ func (s *TodoService) AddWorkbenchTask(workspacePath, projectFolder, title, kind
 	if last < 0 || !file.visible[last] || parseWorkbenchTask(change.relative, last, file.lines[last].text) == nil {
 		return fmt.Errorf("任务无法显示，请检查标题以及文件末尾是否有未闭合的代码块或注释")
 	}
+	// 结构化骨架（2026-11）：US 播种验收标准清单、DTS 播种复现/影响字段——
+	// 让新任务天然落进需求/缺陷模型；骨架为空值占位，由用户在编辑器补全
+	switch kind {
+	case "US":
+		change.after = appendWorkbenchMarkdown(change.after, "    - [ ] 验收：", newline)
+	case "DTS":
+		change.after = appendWorkbenchMarkdown(change.after, "    - 复现：", newline)
+		change.after = appendWorkbenchMarkdown(change.after, "    - 影响：", newline)
+	}
 	if generalProject {
 		project, err := readWorkbenchChange(workspacePath, projectFolder+"/project.md")
 		if err != nil {

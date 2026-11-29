@@ -207,6 +207,32 @@ describe('ProjectsView', () => {
     expect(cards[0]!.text()).not.toContain('额外 文档补齐')
   })
 
+  it('groups tasks under epic headings in list view and splits columns in board view', async () => {
+    const { wrapper } = await renderView(
+      ProjectsView,
+      '/projects?project=Projects/商城/project.md'
+    )
+    // 夹具：AI 转型项目下两个任务挂 Epic；带进展的任务进「进行中」列
+    harness.state.tasks = [
+      { ...task('US 登录接口', '商城'), epic: '登录体系', sprint: 'S1' },
+      { ...task('DTS 弱网超时', '商城', { type: 'DTS', status: 'blocked', blocker: '缺环境' }), epic: '登录体系' },
+      { ...task('US 联调完成', '商城'), progress: [{ id: 'p', taskId: 'US 联调完成', filePath: 'Tasks.md', taskTitle: 'US 联调完成', project: '商城', note: '已联调', at: '2026-09-08T10:00:00+08:00' }] },
+    ]
+    await flushPromises()
+    // 列表视图：Epic 分组小标题 + 分组成员
+    const headings = wrapper.findAll('.epic-group-heading').map(h => h.text())
+    expect(headings).toEqual(['登录体系'])
+    await wrapper.get('[data-testid="task-view-board"]').trigger('click')
+    // 看板四列：待办 1（无进展）/ 进行中 1（有进展）/ 阻塞 1 / 已完成 0
+    const columnOf = (id: string) => wrapper.get(`[data-testid="kanban-column-${id}"]`)
+    expect(columnOf('doing').findAll('.kanban-card')).toHaveLength(1)
+    expect(columnOf('blocked').findAll('.kanban-card')).toHaveLength(1)
+    expect(columnOf('todo').findAll('.kanban-card')).toHaveLength(1)
+    expect(columnOf('done').findAll('.kanban-card')).toHaveLength(0)
+    expect(columnOf('todo').text()).toContain('US 登录接口')
+    expect(columnOf('blocked').text()).toContain('DTS 弱网超时')
+  })
+
   it('groups requirement and design documents by frontmatter type on the materials tab', async () => {
     const { wrapper } = await renderView(
       ProjectsView,

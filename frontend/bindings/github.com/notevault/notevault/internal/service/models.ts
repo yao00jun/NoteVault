@@ -1290,6 +1290,16 @@ export interface TodoItem {
     "repro"?: string[] | null;
     "impact"?: string;
     "related"?: string[] | null;
+
+    /**
+     * Epic — 所属 Epic 小节名（Tasks.md 内 `### Epic：xxx` 标题之后的任务自动挂靠）
+     */
+    "epic"?: string;
+
+    /**
+     * Sprint — 迭代标记，行内 #sprint/S1（时间盒对照，不做燃尽统计）
+     */
+    "sprint"?: string;
 }
 
 /**

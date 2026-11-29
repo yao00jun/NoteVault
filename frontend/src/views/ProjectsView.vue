@@ -138,6 +138,42 @@ function taskMatches(task: WorkbenchTask) {
 }
 
 const displayedTasks = computed(() => selectedTasks.value.filter(taskMatches))
+// 任务视图：列表 / 看板（2026-11）。看板按状态分列（展示型，拖拽换列留待 status mutation）
+const taskView = ref<'list' | 'board'>('list')
+const kanbanColumns = computed(() => {
+  const columns: Array<{ id: string; label: string; tasks: WorkbenchTask[] }> = [
+    { id: 'todo', label: t('projects.kanban.todo'), tasks: [] },
+    { id: 'doing', label: t('projects.kanban.doing'), tasks: [] },
+    { id: 'blocked', label: t('projects.kanban.blocked'), tasks: [] },
+    { id: 'done', label: t('projects.kanban.done'), tasks: [] },
+  ]
+  for (const task of displayedTasks.value) {
+    const isBlocked = !task.completed && !!(task.blocker || task.status === 'blocked')
+    if (task.completed) columns[3]!.tasks.push(task)
+    else if (isBlocked) columns[2]!.tasks.push(task)
+    else if (task.progress.length > 0 || task.status === 'in-progress') columns[1]!.tasks.push(task)
+    else columns[0]!.tasks.push(task)
+  }
+  return columns
+})
+// Epic 分组（列表视图）：有 Epic 的任务按小节聚合，无 Epic 的排最前不带头
+const epicGroups = computed(() => {
+  const groups = new Map<string, WorkbenchTask[]>()
+  const plain: WorkbenchTask[] = []
+  for (const task of displayedTasks.value) {
+    if (task.epic) {
+      if (!groups.has(task.epic)) groups.set(task.epic, [])
+      groups.get(task.epic)!.push(task)
+    } else {
+      plain.push(task)
+    }
+  }
+  const epicSections = [...groups.entries()].map(([epic, tasks]) => ({ epic, tasks }))
+  return plain.length || epicSections.length === 0
+    ? [{ epic: '', tasks: plain }, ...epicSections]
+    : epicSections
+})
+const hasEpics = computed(() => displayedTasks.value.some((task) => task.epic))
 const projectCards = computed(() =>
   workbench.projects
     .map((project) => {
@@ -764,6 +800,27 @@ watch(
               >
                 <Plus :size="14" /> {{ t('projects.addTask') }}
               </button>
+              <div
+                class="task-view-toggle"
+                role="group"
+                :aria-label="t('projects.taskViewAria')"
+              >
+                <button
+                  type="button"
+                  data-testid="task-view-list"
+                  :class="{ selected: taskView === 'list' }"
+                  @click="taskView = 'list'"
+                >
+                  {{ t('projects.taskView.list') }}
+                </button><button
+                  type="button"
+                  data-testid="task-view-board"
+                  :class="{ selected: taskView === 'board' }"
+                  @click="taskView = 'board'"
+                >
+                  {{ t('projects.taskView.board') }}
+                </button>
+              </div>
             </div>
             <form
               v-if="showTaskForm"
@@ -815,11 +872,57 @@ watch(
               v-if="displayedTasks.length"
               class="project-task-list"
             >
-              <TaskCard
-                v-for="task in displayedTasks"
-                :key="task.id"
-                :task="task"
-              />
+              <template v-if="taskView === 'list'">
+                <template
+                  v-for="group in epicGroups"
+                  :key="group.epic || 'plain'"
+                >
+                  <div
+                    v-if="group.epic && hasEpics"
+                    class="epic-group-heading"
+                  >
+                    {{ group.epic }}
+                  </div>
+                  <TaskCard
+                    v-for="task in group.tasks"
+                    :key="task.id"
+                    :task="task"
+                  />
+                </template>
+              </template>
+              <div
+                v-else
+                class="kanban-board"
+                data-testid="task-kanban"
+              >
+                <div
+                  v-for="column in kanbanColumns"
+                  :key="column.id"
+                  class="kanban-column"
+                  :data-testid="`kanban-column-${column.id}`"
+                >
+                  <div class="kanban-column-head">
+                    {{ column.label }} <span class="kanban-count">{{ column.tasks.length }}</span>
+                  </div>
+                  <div class="kanban-cards">
+                    <button
+                      v-for="task in column.tasks"
+                      :key="task.id"
+                      type="button"
+                      class="kanban-card"
+                      :class="{ done: task.completed, blocked: !task.completed && !!(task.blocker || task.status === 'blocked') }"
+                      :title="task.title"
+                      @click="openDocument(task.filePath)"
+                    >
+                      <span
+                        class="task-kind"
+                        :class="task.type === 'todo' ? 'plain' : task.type === 'DTS' ? 'dts' : task.type === '额外' ? 'extra' : 'us'"
+                      >{{ task.type === 'todo' ? t('projects.typePlain') : task.type }}</span>
+                      <span class="kanban-card-title">{{ task.title }}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
             <div
               v-else
@@ -1726,4 +1829,21 @@ watch(
     flex: 1 1 100%;
   }
 }
+
+/* 任务视图切换 + 看板（2026-11） */
+.task-view-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.task-view-toggle button { padding: 6px 12px; border: 0; background: transparent; color: var(--text-secondary); font-size: 12px; cursor: pointer; }
+.task-view-toggle button.selected { background: var(--accent); color: var(--bg-content); }
+.epic-group-heading { margin: 14px 0 4px; font-size: 11px; color: var(--text-muted); letter-spacing: 0.04em; }
+.kanban-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.kanban-column { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb, var(--bg-content) 50%, transparent); min-height: 80px; }
+.kanban-column-head { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.kanban-count { padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--text-muted) 20%, transparent); font-size: 10px; }
+.kanban-cards { display: grid; gap: 6px; }
+.kanban-card { display: grid; gap: 4px; justify-items: start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-card); text-align: left; cursor: pointer; }
+.kanban-card:hover { border-color: var(--accent); }
+.kanban-card.done { opacity: .55; }
+.kanban-card.blocked { border-color: color-mix(in srgb, #cf5a56 45%, var(--border)); }
+.kanban-card-title { font-size: 12px; color: var(--text-primary); overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .kanban-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

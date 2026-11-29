@@ -94,6 +94,7 @@ type TodoOperator interface {
 	ReadWeeklyReport(workspacePath string, week string) (string, error)
 	SaveWeeklyReport(workspacePath string, week string, content string, expectedContent string) (string, error)
 	SetProjectMilestoneDone(workspacePath string, folder string, name string, done bool) error
+	SetTodoSubItemDone(workspacePath string, filePath string, lineIndex int, done bool) error
 	AddWorkbenchTask(workspacePath string, projectFolder string, title string, kind string, due string, date string) error
 	DistillKnowledge(workspacePath string, req DistillRequest) error
 }

@@ -18,7 +18,7 @@ import (
 var (
 	workbenchTaskRE     = regexp.MustCompile(`^(?:\x{FEFF})?([ \t]*)[-*+][ \t]+\[([ xX])\](?:[ \t]+(.*))?$`)
 	workbenchKindRE     = regexp.MustCompile(`^\[(US|DTS|额外|(?i:Extra))\][ \t]*`)
-	workbenchMetadataRE = regexp.MustCompile(`(?:^|[ \t]+)#(due|date|scheduled|done|priority|project|status)/([^ \t]+)`)
+	workbenchMetadataRE = regexp.MustCompile(`(?:^|[ \t]+)#(due|date|scheduled|done|priority|project|status|sprint)/([^ \t]+)`)
 	workbenchBlockerRE  = regexp.MustCompile(`[（(]卡点[：:][ \t]*`)
 	// 紧凑标记（2026-11）：#p1|#p2|#p3 优先级（映射 high/medium/low）、
 	// #sev1|#sev2|#sev3 缺陷严重等级；与 #key/value 元数据并存。
@@ -28,6 +28,9 @@ var (
 	// 缩进缺陷字段行（DTS）：复现：/ 步骤：/ 预期：/ 实际： → Repro；影响： → Impact
 	// （允许 -/* 列表标记前缀——用户按 Markdown 列表习惯书写）
 	workbenchDTSFieldRE = regexp.MustCompile(`^(?:[-*+][ \t]+)?(复现|步骤|预期|实际|影响)[：:][ \t]*(.*)$`)
+	// Epic 小节标题（2026-11）：### Epic：xxx / ## 史诗：xxx 之后的任务挂 Epic；
+	// 其他 2-4 级标题清空 Epic。不含 h1（Tasks.md 自身的文档标题）。
+	workbenchEpicRE     = regexp.MustCompile(`^#{2,4}[ \t]*(?i:epic|史诗)[：:][ \t]*(.*)$`)
 	workbenchProgressRE = regexp.MustCompile(`<!--[ \t]*progress:[ \t]*(\{.*?\})[ \t]*-->`)
 	workbenchStatusRE   = regexp.MustCompile(`(?:\[status::[ \t]*([a-z_-]+)\]|[（(]status:[ \t]*([a-z_-]+)[）)]|\bstatus:[ \t]*([a-z_-]+))`)
 	workbenchFenceRE    = regexp.MustCompile("^[ \\t]*(`{3,}|~{3,})(.*)$")
@@ -284,6 +287,8 @@ func parseWorkbenchTask(relative string, index int, line string) *TodoItem {
 			item.Project, item.ProjectPath = value, ""
 		case "status":
 			item.Status = value
+		case "sprint":
+			item.Sprint = value
 		}
 		return ""
 	})
@@ -352,6 +357,7 @@ func parseWorkbenchTasks(file workbenchFile) []*TodoItem {
 		indent int
 	}
 	stack := make([]taskContext, 0)
+	currentEpic := ""
 	for i, line := range file.lines {
 		if !file.visible[i] {
 			continue
@@ -362,6 +368,15 @@ func parseWorkbenchTasks(file workbenchFile) []*TodoItem {
 		indent := len(line.text) - len(strings.TrimLeft(line.text, " \t"))
 		for len(stack) > 0 && indent <= stack[len(stack)-1].indent {
 			stack = stack[:len(stack)-1]
+		}
+		// Epic 小节跟踪：Epic 标题设置归属，其他 2-4 级标题清空（h1 文档标题不影响）
+		trimmedLine := strings.TrimSpace(line.text)
+		if strings.HasPrefix(trimmedLine, "##") {
+			if match := workbenchEpicRE.FindStringSubmatch(line.text); match != nil {
+				currentEpic = strings.TrimSpace(match[1])
+			} else {
+				currentEpic = ""
+			}
 		}
 		if task := parseWorkbenchTask(file.path, i, line.text); task != nil {
 			// 缩进 checkbox：父任务是 US/DTS 时收敛为子项（US 验收标准 / DTS 修复
@@ -377,6 +392,7 @@ func parseWorkbenchTasks(file workbenchFile) []*TodoItem {
 					continue
 				}
 			}
+			task.Epic = currentEpic
 			tasks = append(tasks, task)
 			stack = append(stack, taskContext{task: task, indent: indent})
 			continue

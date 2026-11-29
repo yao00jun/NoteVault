@@ -125,6 +125,16 @@ function openSource() {
             :title="t('workbench.task.severityTip', { level: task.severity.toUpperCase() })"
           >{{ task.severity.toUpperCase() }}</span>
           <span
+            v-if="task.epic"
+            class="task-flag epic"
+            :title="t('workbench.task.epicTip', { epic: task.epic })"
+          >{{ task.epic }}</span>
+          <span
+            v-if="task.sprint"
+            class="task-flag sprint"
+            :title="t('workbench.task.sprintTip', { sprint: task.sprint })"
+          >{{ task.sprint }}</span>
+          <span
             v-if="task.project"
             class="task-project"
           >{{ task.project }}</span>
@@ -366,6 +376,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .task-flag.sev1 { background: color-mix(in srgb, #cf5a56 28%, transparent); color: #e77c78; }
 .task-flag.sev2 { background: color-mix(in srgb, #d59a2a 22%, transparent); color: #dfb266; }
 .task-flag.sev3 { background: color-mix(in srgb, var(--text-muted) 18%, transparent); color: var(--text-muted); }
+.task-flag.epic, .task-flag.sprint { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 500; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-structured { margin-top: 10px; min-width: 0; }
 .structured-toggle { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; color: var(--text-muted); font-size: 11px; cursor: pointer; }
 .structured-toggle:hover { color: var(--accent); }

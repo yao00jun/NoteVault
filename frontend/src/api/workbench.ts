@@ -66,6 +66,10 @@ export interface WorkbenchTask {
   impact?: string
   /** 关联需求标题（行内 [[双链]]） */
   related?: string[]
+  /** 所属 Epic 小节名（Tasks.md 内 `### Epic：xxx` 标题之后的任务自动挂靠） */
+  epic?: string
+  /** 迭代标记（行内 #sprint/S1） */
+  sprint?: string
 }
 
 export interface WorkbenchDeliverable {

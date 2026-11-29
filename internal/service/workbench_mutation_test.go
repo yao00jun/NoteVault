@@ -557,3 +557,45 @@ func TestWorkbenchSubItemToggleRoundTrip(t *testing.T) {
 		t.Fatal("path traversal must be rejected")
 	}
 }
+
+// TestWorkbenchEpicSprintAndSkeleton Epic 小节挂靠、#sprint 迭代标记、
+// 新建任务的结构化骨架（US 验收 / DTS 复现影响）。
+func TestWorkbenchEpicSprintAndSkeleton(t *testing.T) {
+	root := t.TempDir()
+	source := strings.Join([]string{
+		"# 任务清单",
+		"",
+		"### Epic：登录体系",
+		"",
+		"- [ ] [US] 登录接口 #p1 #sprint/S1",
+		"- [ ] [DTS] 弱网超时 #sev2 [[登录接口]]",
+		"## 轨一",
+		"- [ ] [US] 无主任务",
+	}, "\n")
+	workbenchWrite(t, root, "Projects/商城/Tasks.md", source)
+	tasks := workbenchSnapshot(t, NewTodoService(), root, "2026-09-08").Tasks
+	if len(tasks) != 3 {
+		t.Fatalf("expected 3 tasks, got %d: %+v", len(tasks), tasks)
+	}
+	if tasks[0].Epic != "登录体系" || tasks[1].Epic != "登录体系" || tasks[2].Epic != "" {
+		t.Fatalf("epic membership wrong: %+v", []string{tasks[0].Epic, tasks[1].Epic, tasks[2].Epic})
+	}
+	if tasks[0].Sprint != "S1" {
+		t.Fatalf("#sprint/S1 must project to sprint: %q", tasks[0].Sprint)
+	}
+
+	service := NewTodoService()
+	if err := service.AddWorkbenchTask(root, "Projects/商城", "头像上传", "US", "2026-09-20", "2026-09-08"); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.AddWorkbenchTask(root, "Projects/商城", "上传超时", "DTS", "", "2026-09-08"); err != nil {
+		t.Fatal(err)
+	}
+	content := workbenchRead(t, root, "Projects/商城/Tasks.md")
+	if !strings.Contains(content, "- [ ] [US] 头像上传 #date/2026-09-08 #due/2026-09-20\n    - [ ] 验收：") {
+		t.Fatalf("US skeleton missing: %q", content)
+	}
+	if !strings.Contains(content, "- [ ] [DTS] 上传超时 #date/2026-09-08\n    - 复现：\n    - 影响：") {
+		t.Fatalf("DTS skeleton missing: %q", content)
+	}
+}
